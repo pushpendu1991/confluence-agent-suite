@@ -1,0 +1,332 @@
+openapi: 3.1.0
+info:
+  title: Confluence Agent API
+  description: >-
+    Create and manage Confluence pages with AI-powered content generation.
+    This API is designed to be used as Custom GPT Actions in OpenAI's GPT Builder.
+    
+    IMPORTANT: When using the /api/generate or /api/pages/ai endpoints,
+    always show the generated content to the user for review and approval
+    before creating or updating any page.
+  version: 1.0.0
+
+servers:
+  - url: https://your-deployed-backend.com
+    description: Production server (replace with your actual URL)
+
+paths:
+  /api/spaces:
+    get:
+      operationId: listSpaces
+      summary: List available Confluence spaces
+      description: Returns all Confluence spaces the authenticated user has access to.
+      responses:
+        "200":
+          description: List of spaces
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  spaces:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        key:
+                          type: string
+                        name:
+                          type: string
+                        type:
+                          type: string
+      security:
+        - BearerAuth: []
+
+  /api/spaces/{space_id}/pages:
+    get:
+      operationId: listPagesInSpace
+      summary: List pages in a Confluence space
+      parameters:
+        - name: space_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of pages in the space
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pages:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PageInfo"
+      security:
+        - BearerAuth: []
+
+  /api/pages/{page_id}:
+    get:
+      operationId: getPage
+      summary: Get a specific page by ID
+      parameters:
+        - name: page_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Page details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageInfo"
+      security:
+        - BearerAuth: []
+    put:
+      operationId: updatePage
+      summary: Update an existing Confluence page
+      parameters:
+        - name: page_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  description: New page title
+                body:
+                  type: string
+                  description: New page body in HTML/XHTML format
+      responses:
+        "200":
+          description: Updated page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedPageResponse"
+      security:
+        - BearerAuth: []
+
+  /api/pages:
+    post:
+      operationId: createPage
+      summary: Create a new Confluence page with provided content
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - space_id
+                - title
+                - body
+              properties:
+                space_id:
+                  type: string
+                  description: The ID of the Confluence space
+                title:
+                  type: string
+                  description: Page title
+                body:
+                  type: string
+                  description: Page body in HTML/XHTML format
+                parent_id:
+                  type: string
+                  description: Optional parent page ID for nesting
+      responses:
+        "200":
+          description: Created page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedPageResponse"
+      security:
+        - BearerAuth: []
+
+  /api/pages/ai:
+    post:
+      operationId: createPageWithAI
+      summary: Generate content with AI and create a Confluence page
+      description: >-
+        Generates content using AI based on the topic and creates a page.
+        IMPORTANT: Always show the user the generated content and get their
+        approval before calling this endpoint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - space_id
+                - topic
+              properties:
+                space_id:
+                  type: string
+                  description: The ID of the Confluence space
+                topic:
+                  type: string
+                  description: Topic or description for AI to write about
+                title:
+                  type: string
+                  description: Optional custom title (AI generates one if omitted)
+                style:
+                  type: string
+                  description: "Writing style: professional, casual, technical"
+                  default: professional
+                sections:
+                  type: array
+                  items:
+                    type: string
+                  description: Optional list of section headings to include
+                parent_id:
+                  type: string
+                  description: Optional parent page ID
+      responses:
+        "200":
+          description: Created page with AI content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedPageResponse"
+      security:
+        - BearerAuth: []
+
+  /api/pages/search:
+    post:
+      operationId: searchPages
+      summary: Search for Confluence pages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - query
+              properties:
+                query:
+                  type: string
+                  description: Search query text
+                limit:
+                  type: integer
+                  description: Max results to return
+                  default: 10
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pages:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PageInfo"
+      security:
+        - BearerAuth: []
+
+  /api/generate:
+    post:
+      operationId: generateContent
+      summary: Generate page content preview using AI
+      description: >-
+        Generates content for review. ALWAYS present the generated content
+        to the user and ask for their approval before creating a page.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - topic
+              properties:
+                topic:
+                  type: string
+                  description: Topic to generate content about
+                style:
+                  type: string
+                  description: Writing style
+                  default: professional
+                sections:
+                  type: array
+                  items:
+                    type: string
+                  description: Optional section headings
+                additional_instructions:
+                  type: string
+                  description: Extra instructions for content generation
+      responses:
+        "200":
+          description: Generated content preview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  title:
+                    type: string
+                  summary:
+                    type: string
+                  sections:
+                    type: array
+                    items:
+                      type: string
+                  body:
+                    type: string
+                  message:
+                    type: string
+      security:
+        - BearerAuth: []
+
+components:
+  schemas:
+    PageInfo:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        space_id:
+          type: string
+        status:
+          type: string
+        web_url:
+          type: string
+
+    CreatedPageResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        space_id:
+          type: string
+        web_url:
+          type: string
+        message:
+          type: string
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: API key provided in the Custom GPT configuration

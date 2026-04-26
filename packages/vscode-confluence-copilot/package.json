@@ -1,0 +1,92 @@
+{
+  "name": "vscode-confluence-copilot",
+  "displayName": "Confluence Copilot",
+  "description": "Create and manage Confluence pages from VS Code using GitHub Copilot Chat",
+  "version": "0.1.0",
+  "publisher": "confluence-agent",
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "categories": [
+    "AI",
+    "Chat Participant"
+  ],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "chatParticipants": [
+      {
+        "id": "confluence-copilot.confluence",
+        "fullName": "Confluence",
+        "name": "confluence",
+        "description": "Create and manage Confluence wiki pages with AI-generated content",
+        "isSticky": true,
+        "commands": [
+          {
+            "name": "create",
+            "description": "Create a new Confluence page (AI-generated or manual content)"
+          },
+          {
+            "name": "generate",
+            "description": "Generate content for a topic (preview before creating)"
+          },
+          {
+            "name": "search",
+            "description": "Search existing Confluence pages"
+          },
+          {
+            "name": "list",
+            "description": "List Confluence spaces or pages"
+          },
+          {
+            "name": "update",
+            "description": "Update an existing Confluence page"
+          },
+          {
+            "name": "configure",
+            "description": "Set up Confluence connection (URL, email, API token)"
+          }
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "Confluence Copilot",
+      "properties": {
+        "confluenceCopilot.baseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Confluence Cloud base URL (e.g., https://myorg.atlassian.net/wiki)"
+        },
+        "confluenceCopilot.email": {
+          "type": "string",
+          "default": "",
+          "description": "Atlassian account email address"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "confluenceCopilot.setApiToken",
+        "title": "Confluence Copilot: Set API Token"
+      },
+      {
+        "command": "confluenceCopilot.configure",
+        "title": "Confluence Copilot: Configure Connection"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts",
+    "package": "npx @vscode/vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.93.0",
+    "@vscode/vsce": "^3.0.0",
+    "eslint": "^9.0.0",
+    "typescript": "^5.4.0"
+  }
+}
