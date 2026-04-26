@@ -12,9 +12,10 @@ Edit these rules to match your organization's documentation standards.
 
 ## Page Structure
 
-- Every page MUST have a clear **title** (generated as an `<h1>` only if not set as the Confluence page title).
+- Every page MUST have a clear **title** (generated as an `<h1>` only if not set as the Confluence page title). 
 - Use `<h2>` for major sections, `<h3>` for subsections. Do not skip heading levels.
 - Start with a **Summary / Overview** section (2–3 sentences) before detailed content.
+- Keep a table of contents always after the Summary / Overview section.
 - End with a **Next Steps** or **Action Items** section when applicable.
 
 ## Formatting Rules
