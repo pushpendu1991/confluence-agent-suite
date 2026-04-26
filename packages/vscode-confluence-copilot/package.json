@@ -44,7 +44,7 @@
           },
           {
             "name": "configure",
-            "description": "Set up Confluence connection (URL, email, API token)"
+            "description": "Set up Confluence connection (URL, PAT or email+API token)"
           }
         ]
       }
@@ -57,17 +57,27 @@
           "default": "",
           "description": "Confluence Cloud base URL (e.g., https://myorg.atlassian.net/wiki)"
         },
+        "confluenceCopilot.authMethod": {
+          "type": "string",
+          "default": "pat",
+          "enum": ["pat", "basic"],
+          "description": "Authentication method: 'pat' (Personal Access Token, recommended) or 'basic' (email + API token)"
+        },
         "confluenceCopilot.email": {
           "type": "string",
           "default": "",
-          "description": "Atlassian account email address"
+          "description": "Atlassian account email (only for Basic Auth)"
         }
       }
     },
     "commands": [
       {
         "command": "confluenceCopilot.setApiToken",
-        "title": "Confluence Copilot: Set API Token"
+        "title": "Confluence Copilot: Set API Token (Basic Auth)"
+      },
+      {
+        "command": "confluenceCopilot.setPat",
+        "title": "Confluence Copilot: Set Personal Access Token (PAT)"
       },
       {
         "command": "confluenceCopilot.configure",

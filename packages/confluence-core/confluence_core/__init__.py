@@ -1,5 +1,4 @@
 from confluence_core.client import ConfluenceClient
-from confluence_core.content_generator import ContentGenerator
 from confluence_core.models import (
     ContentGenerationRequest,
     CreatePageRequest,
@@ -11,7 +10,6 @@ from confluence_core.models import (
 
 __all__ = [
     "ConfluenceClient",
-    "ContentGenerator",
     "ContentGenerationRequest",
     "CreatePageRequest",
     "GeneratedContent",
@@ -19,3 +17,10 @@ __all__ = [
     "Space",
     "UpdatePageRequest",
 ]
+
+try:
+    from confluence_core.content_generator import ContentGenerator  # noqa: F401
+
+    __all__.append("ContentGenerator")
+except ImportError:
+    pass

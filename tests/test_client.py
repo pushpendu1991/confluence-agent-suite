@@ -107,6 +107,30 @@ def test_api_error(httpx_mock: HTTPXMock, client: ConfluenceClient):
     assert exc_info.value.status_code == 404
 
 
+def test_pat_auth_header():
+    c = ConfluenceClient(
+        base_url="https://test.atlassian.net/wiki",
+        pat="my-personal-access-token",
+    )
+    assert c._auth_header == "Bearer my-personal-access-token"
+    c.close()
+
+
+def test_basic_auth_header():
+    c = ConfluenceClient(
+        base_url="https://test.atlassian.net/wiki",
+        email="test@example.com",
+        api_token="test-token",
+    )
+    assert c._auth_header.startswith("Basic ")
+    c.close()
+
+
+def test_no_auth_raises():
+    with pytest.raises(ValueError, match="Provide either"):
+        ConfluenceClient(base_url="https://test.atlassian.net/wiki")
+
+
 def test_get_pages_in_space(httpx_mock: HTTPXMock, client: ConfluenceClient):
     httpx_mock.add_response(
         json={

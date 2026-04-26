@@ -18,9 +18,7 @@ cd packages/confluence-gpt-backend
 flyctl launch
 flyctl secrets set \
   CONFLUENCE_BASE_URL=https://yourorg.atlassian.net/wiki \
-  CONFLUENCE_EMAIL=your@email.com \
-  CONFLUENCE_API_TOKEN=your-confluence-token \
-  OPENAI_API_KEY=sk-your-openai-key \
+  CONFLUENCE_PAT=your-personal-access-token \
   GPT_API_KEY=your-chosen-secret-key \
   API_BASE_URL=https://your-app.fly.dev
 flyctl deploy
@@ -65,18 +63,17 @@ CAPABILITIES:
 1. List available Confluence spaces (use listSpaces)
 2. Search for existing pages (use searchPages)
 3. View page details (use getPage)
-4. Generate content previews (use generateContent)
-5. Create new pages (use createPage or createPageWithAI)
-6. Update existing pages (use updatePage)
+4. Create new pages (use createPage) — you generate the content, then call createPage
+5. Update existing pages (use updatePage)
 
 WORKFLOW — Always follow this flow:
 1. When a user wants to create a page:
    a. Ask which space to use, or list spaces with listSpaces
    b. Ask for the page title and topic
-   c. Generate a content preview using generateContent
-   d. SHOW the generated title, summary, and body to the user
+   c. Generate the content yourself (in Confluence storage format / XHTML)
+   d. SHOW the generated title and body to the user
    e. ASK: "Would you like me to create this page, or would you like any changes?"
-   f. Only create the page AFTER the user explicitly approves
+   f. Only call createPage AFTER the user explicitly approves
    
 2. When updating a page:
    a. Show the current page content
@@ -113,8 +110,10 @@ Try these prompts:
 | Variable | Description |
 |----------|-------------|
 | `CONFLUENCE_BASE_URL` | e.g., `https://myorg.atlassian.net/wiki` |
-| `CONFLUENCE_EMAIL` | Atlassian account email |
-| `CONFLUENCE_API_TOKEN` | Atlassian API token ([create one](https://id.atlassian.com/manage-profile/security/api-tokens)) |
-| `OPENAI_API_KEY` | OpenAI API key for content generation |
+| `CONFLUENCE_PAT` | Personal Access Token (**recommended**) |
+| `CONFLUENCE_EMAIL` | Atlassian account email (Basic Auth only) |
+| `CONFLUENCE_API_TOKEN` | Atlassian API token (Basic Auth only) |
 | `GPT_API_KEY` | Secret key the Custom GPT uses to authenticate |
 | `API_BASE_URL` | Public URL of the deployed backend |
+
+> **Note:** Set either `CONFLUENCE_PAT` alone, or both `CONFLUENCE_EMAIL` + `CONFLUENCE_API_TOKEN`.

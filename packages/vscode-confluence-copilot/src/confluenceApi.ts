@@ -38,10 +38,19 @@ export class ConfluenceApiClient {
   private baseUrl: string;
   private authHeader: string;
 
-  constructor(baseUrl: string, email: string, apiToken: string) {
+  constructor(
+    baseUrl: string,
+    auth: { pat: string } | { email: string; apiToken: string }
+  ) {
     this.baseUrl = baseUrl.replace(/\/$/, "");
-    const credentials = Buffer.from(`${email}:${apiToken}`).toString("base64");
-    this.authHeader = `Basic ${credentials}`;
+    if ("pat" in auth) {
+      this.authHeader = `Bearer ${auth.pat}`;
+    } else {
+      const credentials = Buffer.from(
+        `${auth.email}:${auth.apiToken}`
+      ).toString("base64");
+      this.authHeader = `Basic ${credentials}`;
+    }
   }
 
   static async fromConfig(
@@ -49,16 +58,28 @@ export class ConfluenceApiClient {
   ): Promise<ConfluenceApiClient> {
     const config = vscode.workspace.getConfiguration("confluenceCopilot");
     const baseUrl = config.get<string>("baseUrl", "");
+    const authMethod = config.get<string>("authMethod", "pat");
+    const pat = await context.secrets.get("confluenceCopilot.pat");
     const email = config.get<string>("email", "");
     const apiToken = await context.secrets.get("confluenceCopilot.apiToken");
 
-    if (!baseUrl || !email || !apiToken) {
+    if (!baseUrl) {
       throw new Error(
         "Confluence is not configured. Use @confluence /configure to set up your connection."
       );
     }
 
-    return new ConfluenceApiClient(baseUrl, email, apiToken);
+    if (authMethod === "pat" && pat) {
+      return new ConfluenceApiClient(baseUrl, { pat });
+    }
+
+    if (email && apiToken) {
+      return new ConfluenceApiClient(baseUrl, { email, apiToken });
+    }
+
+    throw new Error(
+      "Confluence auth not configured. Use @confluence /configure to set up PAT or Basic Auth."
+    );
   }
 
   private async request<T>(

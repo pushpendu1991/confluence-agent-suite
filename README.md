@@ -6,7 +6,7 @@ A monorepo containing tools to create and manage Confluence pages with AI-powere
 
 | Package | Description |
 |---------|-------------|
-| [`confluence-core`](packages/confluence-core/) | Shared Python library — Confluence REST API v2 client + OpenAI content generator |
+| [`confluence-core`](packages/confluence-core/) | Shared Python library — Confluence REST API v2 client (PAT & Basic Auth) |
 | [`vscode-confluence-copilot`](packages/vscode-confluence-copilot/) | VS Code extension — GitHub Copilot Chat Participant (`@confluence`) |
 | [`confluence-gpt-backend`](packages/confluence-gpt-backend/) | FastAPI backend + OpenAPI spec for OpenAI Custom GPT Actions |
 
@@ -28,28 +28,27 @@ pip install -e .
 ```
 
 ```python
-from confluence_core import ConfluenceClient, ContentGenerator
-from confluence_core.models import CreatePageRequest, ContentGenerationRequest
+from confluence_core import ConfluenceClient
+from confluence_core.models import CreatePageRequest
 
-# Connect to Confluence
+# Option 1: PAT authentication (recommended)
+client = ConfluenceClient(
+    base_url="https://myorg.atlassian.net/wiki",
+    pat="your-personal-access-token"
+)
+
+# Option 2: Basic Auth (email + API token)
 client = ConfluenceClient(
     base_url="https://myorg.atlassian.net/wiki",
     email="user@example.com",
     api_token="your-api-token"
 )
 
-# Generate content with AI
-generator = ContentGenerator(api_key="sk-your-openai-key")
-content = generator.generate(ContentGenerationRequest(
-    topic="Q1 Engineering Review",
-    sections=["Summary", "Key Metrics", "Challenges", "Next Steps"]
-))
-
-# Create page (after reviewing content)
+# Create page
 page = client.create_page(CreatePageRequest(
     space_id="12345",
-    title=content.title,
-    body=content.body
+    title="Q1 Engineering Review",
+    body="<h2>Summary</h2><p>...</p>"
 ))
 print(f"Page created: {page.web_url}")
 ```
@@ -112,10 +111,12 @@ This works across all interfaces:
 | Variable | Used By | Description |
 |----------|---------|-------------|
 | `CONFLUENCE_BASE_URL` | All | e.g., `https://myorg.atlassian.net/wiki` |
-| `CONFLUENCE_EMAIL` | All | Atlassian account email |
-| `CONFLUENCE_API_TOKEN` | All | [Create token](https://id.atlassian.com/manage-profile/security/api-tokens) |
-| `OPENAI_API_KEY` | Core, GPT Backend | OpenAI API key (VS Code extension uses Copilot's built-in model) |
+| `CONFLUENCE_PAT` | All | Personal Access Token ([create one](https://id.atlassian.com/manage-profile/security/api-tokens)) — **recommended** |
+| `CONFLUENCE_EMAIL` | All | Atlassian account email (Basic Auth only) |
+| `CONFLUENCE_API_TOKEN` | All | Atlassian API token (Basic Auth only) |
 | `GPT_API_KEY` | GPT Backend | Secret key for Custom GPT authentication |
+
+> **Note:** Set either `CONFLUENCE_PAT` alone, or both `CONFLUENCE_EMAIL` + `CONFLUENCE_API_TOKEN`. PAT takes precedence if both are set.
 
 ## Development
 
@@ -151,10 +152,10 @@ npm install && npm run compile
 │ (model-agnostic)│  Backend      │               │
 ├─────────────────┴───────────────┴───────────────┤
 │              confluence-core                     │
-│    ┌──────────────────┬──────────────────┐       │
-│    │ ConfluenceClient │ ContentGenerator │       │
-│    │ (REST API v2)    │ (OpenAI)         │       │
-│    └──────────────────┴──────────────────┘       │
+│    ┌──────────────────┐                          │
+│    │ ConfluenceClient │  PAT / Basic Auth         │
+│    │ (REST API v2)    │                           │
+│    └──────────────────┘                          │
 ├─────────────────────────────────────────────────┤
 │         Confluence Cloud REST API v2             │
 └─────────────────────────────────────────────────┘
