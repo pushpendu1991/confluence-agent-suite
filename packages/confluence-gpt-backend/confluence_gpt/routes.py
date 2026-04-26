@@ -3,10 +3,7 @@ from __future__ import annotations
 import os
 
 from confluence_core.client import ConfluenceClient
-from confluence_core.config import load_grounding_rules
-from confluence_core.content_generator import ContentGenerator
 from confluence_core.models import (
-    ContentGenerationRequest,
     CreatePageRequest,
     UpdatePageRequest,
 )
@@ -29,28 +26,30 @@ def verify_api_key(authorization: str = Header(...)) -> str:
 
 def get_confluence_client() -> ConfluenceClient:
     base_url = os.getenv("CONFLUENCE_BASE_URL", "")
+    pat = os.getenv("CONFLUENCE_PAT", "")
     email = os.getenv("CONFLUENCE_EMAIL", "")
     api_token = os.getenv("CONFLUENCE_API_TOKEN", "")
 
-    if not all([base_url, email, api_token]):
+    if not base_url:
+        raise HTTPException(
+            status_code=500,
+            detail="CONFLUENCE_BASE_URL not configured.",
+        )
+    if not pat and not (email and api_token):
         raise HTTPException(
             status_code=500,
             detail=(
-                "Confluence credentials not configured. "
-                "Set CONFLUENCE_BASE_URL, CONFLUENCE_EMAIL, CONFLUENCE_API_TOKEN."
+                "Confluence auth not configured. "
+                "Set CONFLUENCE_PAT, or both CONFLUENCE_EMAIL "
+                "and CONFLUENCE_API_TOKEN."
             ),
         )
     return ConfluenceClient(
-        base_url=base_url, email=email, api_token=api_token
+        base_url=base_url,
+        pat=pat or None,
+        email=email or None,
+        api_token=api_token or None,
     )
-
-
-def get_content_generator() -> ContentGenerator:
-    api_key = os.getenv("OPENAI_API_KEY", "")
-    if not api_key:
-        raise HTTPException(status_code=500, detail="OPENAI_API_KEY not configured on server")
-    model = os.getenv("OPENAI_MODEL", "gpt-4o")
-    return ContentGenerator(api_key=api_key, model=model)
 
 
 # --- Request/Response Models ---
@@ -88,45 +87,9 @@ class CreatePageBody(BaseModel):
     parent_id: str | None = Field(default=None, description="Optional parent page ID")
 
 
-class CreatePageWithAIBody(BaseModel):
-    space_id: str = Field(description="The ID of the Confluence space")
-    topic: str = Field(description="Topic or description for AI to write about")
-    title: str | None = Field(
-        default=None,
-        description="Optional custom title (AI generates one if omitted)",
-    )
-    style: str = Field(
-        default="professional",
-        description="Writing style: professional, casual, technical",
-    )
-    sections: list[str] | None = Field(
-        default=None,
-        description="Optional list of section headings to include",
-    )
-    parent_id: str | None = Field(default=None, description="Optional parent page ID")
-
-
 class UpdatePageBody(BaseModel):
     title: str | None = Field(default=None, description="New page title")
     body: str | None = Field(default=None, description="New page body in HTML/XHTML format")
-
-
-class GenerateContentBody(BaseModel):
-    topic: str = Field(description="Topic to generate content about")
-    style: str = Field(default="professional", description="Writing style")
-    sections: list[str] | None = Field(default=None, description="Optional section headings")
-    additional_instructions: str = Field(
-        default="",
-        description="Extra instructions for content generation",
-    )
-
-
-class GeneratedContentResponse(BaseModel):
-    title: str
-    summary: str
-    sections: list[str]
-    body: str
-    message: str = "Content generated. Review and approve before creating a page."
 
 
 class CreatedPageResponse(BaseModel):
@@ -257,47 +220,6 @@ async def create_page(
         client.close()
 
 
-@router.post("/pages/ai", response_model=CreatedPageResponse, operation_id="createPageWithAI")
-async def create_page_with_ai(
-    body: CreatePageWithAIBody, _: str = Depends(verify_api_key)
-) -> CreatedPageResponse:
-    """Generate content with AI and create a Confluence page. The AI will generate the content
-    based on the topic, and the page will be created in the specified space. Always show the
-    generated content to the user for approval before calling this endpoint."""
-    grounding_rules = load_grounding_rules()
-    generator = get_content_generator()
-    client = get_confluence_client()
-
-    try:
-        gen_request = ContentGenerationRequest(
-            topic=body.topic,
-            style=body.style,
-            sections=body.sections,
-            grounding_rules=grounding_rules,
-        )
-        generated = generator.generate(gen_request)
-
-        title = body.title or generated.title
-        request = CreatePageRequest(
-            space_id=body.space_id,
-            title=title,
-            body=generated.body,
-            parent_id=body.parent_id,
-        )
-        page = client.create_page(request)
-        base_url = os.getenv("CONFLUENCE_BASE_URL", "")
-        web_url = f"{base_url}{page.web_url}" if page.web_url else ""
-        return CreatedPageResponse(
-            id=page.id,
-            title=page.title,
-            space_id=page.space_id,
-            web_url=web_url,
-            message=f"Page '{page.title}' created with AI-generated content.",
-        )
-    finally:
-        client.close()
-
-
 @router.put("/pages/{page_id}", response_model=CreatedPageResponse, operation_id="updatePage")
 async def update_page(
     page_id: str,
@@ -330,31 +252,4 @@ async def update_page(
         client.close()
 
 
-@router.post(
-    "/generate",
-    response_model=GeneratedContentResponse,
-    operation_id="generateContent",
-)
-async def generate_content(
-    body: GenerateContentBody, _: str = Depends(verify_api_key)
-) -> GeneratedContentResponse:
-    """Generate Confluence page content using AI. Returns a preview for the user to review
-    before creating the page. Always present this content to the user and ask for approval."""
-    grounding_rules = load_grounding_rules()
-    generator = get_content_generator()
 
-    gen_request = ContentGenerationRequest(
-        topic=body.topic,
-        style=body.style,
-        sections=body.sections,
-        additional_instructions=body.additional_instructions,
-        grounding_rules=grounding_rules,
-    )
-    generated = generator.generate(gen_request)
-
-    return GeneratedContentResponse(
-        title=generated.title,
-        summary=generated.summary,
-        sections=generated.sections,
-        body=generated.body,
-    )

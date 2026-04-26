@@ -2,12 +2,10 @@ openapi: 3.1.0
 info:
   title: Confluence Agent API
   description: >-
-    Create and manage Confluence pages with AI-powered content generation.
+    Create and manage Confluence pages.
     This API is designed to be used as Custom GPT Actions in OpenAI's GPT Builder.
-    
-    IMPORTANT: When using the /api/generate or /api/pages/ai endpoints,
-    always show the generated content to the user for review and approval
-    before creating or updating any page.
+    The GPT itself handles content generation — this backend only provides
+    Confluence CRUD operations.
   version: 1.0.0
 
 servers:
@@ -157,55 +155,6 @@ paths:
       security:
         - BearerAuth: []
 
-  /api/pages/ai:
-    post:
-      operationId: createPageWithAI
-      summary: Generate content with AI and create a Confluence page
-      description: >-
-        Generates content using AI based on the topic and creates a page.
-        IMPORTANT: Always show the user the generated content and get their
-        approval before calling this endpoint.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - space_id
-                - topic
-              properties:
-                space_id:
-                  type: string
-                  description: The ID of the Confluence space
-                topic:
-                  type: string
-                  description: Topic or description for AI to write about
-                title:
-                  type: string
-                  description: Optional custom title (AI generates one if omitted)
-                style:
-                  type: string
-                  description: "Writing style: professional, casual, technical"
-                  default: professional
-                sections:
-                  type: array
-                  items:
-                    type: string
-                  description: Optional list of section headings to include
-                parent_id:
-                  type: string
-                  description: Optional parent page ID
-      responses:
-        "200":
-          description: Created page with AI content
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CreatedPageResponse"
-      security:
-        - BearerAuth: []
-
   /api/pages/search:
     post:
       operationId: searchPages
@@ -238,60 +187,6 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/PageInfo"
-      security:
-        - BearerAuth: []
-
-  /api/generate:
-    post:
-      operationId: generateContent
-      summary: Generate page content preview using AI
-      description: >-
-        Generates content for review. ALWAYS present the generated content
-        to the user and ask for their approval before creating a page.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - topic
-              properties:
-                topic:
-                  type: string
-                  description: Topic to generate content about
-                style:
-                  type: string
-                  description: Writing style
-                  default: professional
-                sections:
-                  type: array
-                  items:
-                    type: string
-                  description: Optional section headings
-                additional_instructions:
-                  type: string
-                  description: Extra instructions for content generation
-      responses:
-        "200":
-          description: Generated content preview
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  title:
-                    type: string
-                  summary:
-                    type: string
-                  sections:
-                    type: array
-                    items:
-                      type: string
-                  body:
-                    type: string
-                  message:
-                    type: string
       security:
         - BearerAuth: []
 

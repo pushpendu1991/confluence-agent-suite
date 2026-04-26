@@ -103,35 +103,76 @@ async function handleConfigure(
     return;
   }
 
-  const email = await vscode.window.showInputBox({
-    prompt: "Enter your Atlassian account email",
-    placeHolder: "user@example.com",
-    ignoreFocusOut: true,
-  });
-  if (!email) {
-    response.markdown("Configuration cancelled.");
-    return;
-  }
-
-  const apiToken = await vscode.window.showInputBox({
-    prompt: "Enter your Atlassian API token",
-    placeHolder: "Your API token (stored securely)",
-    password: true,
-    ignoreFocusOut: true,
-  });
-  if (!apiToken) {
+  const authMethod = await vscode.window.showQuickPick(
+    [
+      { label: "Personal Access Token (PAT)", value: "pat" },
+      { label: "Basic Auth (email + API token)", value: "basic" },
+    ],
+    { placeHolder: "Select authentication method", ignoreFocusOut: true }
+  );
+  if (!authMethod) {
     response.markdown("Configuration cancelled.");
     return;
   }
 
   const config = vscode.workspace.getConfiguration("confluenceCopilot");
   await config.update("baseUrl", baseUrl, vscode.ConfigurationTarget.Global);
-  await config.update("email", email, vscode.ConfigurationTarget.Global);
-  await context.secrets.store("confluenceCopilot.apiToken", apiToken);
-
-  response.markdown(
-    `**Confluence configured successfully!**\n\n- **URL:** ${baseUrl}\n- **Email:** ${email}\n- **API Token:** stored securely\n\nYou can now use \`@confluence /create\`, \`@confluence /search\`, etc.`
+  await config.update(
+    "authMethod",
+    authMethod.value,
+    vscode.ConfigurationTarget.Global
   );
+
+  if (authMethod.value === "pat") {
+    const pat = await vscode.window.showInputBox({
+      prompt: "Enter your Confluence Personal Access Token",
+      placeHolder: "Your PAT (stored securely)",
+      password: true,
+      ignoreFocusOut: true,
+    });
+    if (!pat) {
+      response.markdown("Configuration cancelled.");
+      return;
+    }
+    await context.secrets.store("confluenceCopilot.pat", pat);
+    response.markdown(
+      `**Confluence configured successfully!**\n\n` +
+        `- **URL:** ${baseUrl}\n` +
+        `- **Auth:** Personal Access Token (stored securely)\n\n` +
+        `You can now use \`@confluence /create\`, \`@confluence /search\`, etc.`
+    );
+  } else {
+    const email = await vscode.window.showInputBox({
+      prompt: "Enter your Atlassian account email",
+      placeHolder: "user@example.com",
+      ignoreFocusOut: true,
+    });
+    if (!email) {
+      response.markdown("Configuration cancelled.");
+      return;
+    }
+
+    const apiToken = await vscode.window.showInputBox({
+      prompt: "Enter your Atlassian API token",
+      placeHolder: "Your API token (stored securely)",
+      password: true,
+      ignoreFocusOut: true,
+    });
+    if (!apiToken) {
+      response.markdown("Configuration cancelled.");
+      return;
+    }
+
+    await config.update("email", email, vscode.ConfigurationTarget.Global);
+    await context.secrets.store("confluenceCopilot.apiToken", apiToken);
+    response.markdown(
+      `**Confluence configured successfully!**\n\n` +
+        `- **URL:** ${baseUrl}\n` +
+        `- **Email:** ${email}\n` +
+        `- **API Token:** stored securely\n\n` +
+        `You can now use \`@confluence /create\`, \`@confluence /search\`, etc.`
+    );
+  }
 }
 
 async function handleCreate(

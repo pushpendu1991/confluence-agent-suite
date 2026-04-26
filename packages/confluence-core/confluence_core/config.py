@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings
 
 class ConfluenceConfig(BaseSettings):
     confluence_base_url: str = ""
+    confluence_pat: str = ""
     confluence_email: str = ""
     confluence_api_token: str = ""
     openai_api_key: str = ""

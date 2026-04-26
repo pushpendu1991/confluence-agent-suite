@@ -21,17 +21,29 @@ class ConfluenceAPIError(Exception):
 
 
 class ConfluenceClient:
-    """Client for Confluence Cloud REST API v2."""
+    """Client for Confluence Cloud REST API v2.
+
+    Supports two authentication methods:
+    - **PAT (Personal Access Token)**: Pass ``pat`` only.
+      Sent as ``Bearer <pat>`` in the Authorization header.
+    - **Basic Auth**: Pass ``email`` and ``api_token``.
+      Sent as ``Basic base64(email:api_token)``.
+
+    At least one method must be provided. PAT takes precedence if both are set.
+    """
 
     def __init__(
         self,
         base_url: str,
-        email: str,
-        api_token: str,
+        pat: str | None = None,
+        email: str | None = None,
+        api_token: str | None = None,
         timeout: float = 30.0,
     ):
         self.base_url = base_url.rstrip("/")
-        self._auth_header = self._build_auth_header(email, api_token)
+        self._auth_header = self._build_auth_header(
+            pat=pat, email=email, api_token=api_token
+        )
         self._client = httpx.Client(
             base_url=self.base_url,
             headers={
@@ -43,9 +55,22 @@ class ConfluenceClient:
         )
 
     @staticmethod
-    def _build_auth_header(email: str, api_token: str) -> str:
-        credentials = base64.b64encode(f"{email}:{api_token}".encode()).decode()
-        return f"Basic {credentials}"
+    def _build_auth_header(
+        pat: str | None = None,
+        email: str | None = None,
+        api_token: str | None = None,
+    ) -> str:
+        if pat:
+            return f"Bearer {pat}"
+        if email and api_token:
+            credentials = base64.b64encode(
+                f"{email}:{api_token}".encode()
+            ).decode()
+            return f"Basic {credentials}"
+        raise ValueError(
+            "Provide either 'pat' (Personal Access Token) "
+            "or both 'email' and 'api_token' for Basic Auth."
+        )
 
     def _request(self, method: str, path: str, **kwargs: Any) -> dict:
         response = self._client.request(method, path, **kwargs)

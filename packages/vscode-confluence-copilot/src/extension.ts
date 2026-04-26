@@ -26,6 +26,33 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.commands.registerCommand(
+      "confluenceCopilot.setPat",
+      async () => {
+        const pat = await vscode.window.showInputBox({
+          prompt: "Enter your Confluence Personal Access Token (PAT)",
+          placeHolder: "Your PAT",
+          password: true,
+          ignoreFocusOut: true,
+        });
+        if (pat) {
+          await context.secrets.store("confluenceCopilot.pat", pat);
+          const config =
+            vscode.workspace.getConfiguration("confluenceCopilot");
+          await config.update(
+            "authMethod",
+            "pat",
+            vscode.ConfigurationTarget.Global
+          );
+          vscode.window.showInformationMessage(
+            "Confluence PAT saved securely. Auth method set to PAT."
+          );
+        }
+      }
+    )
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand(
       "confluenceCopilot.configure",
       async () => {
         const baseUrl = await vscode.window.showInputBox({
@@ -37,21 +64,11 @@ export function activate(context: vscode.ExtensionContext): void {
           return;
         }
 
-        const email = await vscode.window.showInputBox({
-          prompt: "Atlassian account email",
-          placeHolder: "user@example.com",
-          ignoreFocusOut: true,
-        });
-        if (!email) {
-          return;
-        }
-
-        const apiToken = await vscode.window.showInputBox({
-          prompt: "Atlassian API token",
-          password: true,
-          ignoreFocusOut: true,
-        });
-        if (!apiToken) {
+        const authChoice = await vscode.window.showQuickPick(
+          ["Personal Access Token (PAT)", "Basic Auth (email + API token)"],
+          { placeHolder: "Select authentication method", ignoreFocusOut: true }
+        );
+        if (!authChoice) {
           return;
         }
 
@@ -62,12 +79,51 @@ export function activate(context: vscode.ExtensionContext): void {
           baseUrl,
           vscode.ConfigurationTarget.Global
         );
-        await config.update(
-          "email",
-          email,
-          vscode.ConfigurationTarget.Global
-        );
-        await context.secrets.store("confluenceCopilot.apiToken", apiToken);
+
+        if (authChoice.startsWith("Personal")) {
+          const pat = await vscode.window.showInputBox({
+            prompt: "Confluence Personal Access Token",
+            password: true,
+            ignoreFocusOut: true,
+          });
+          if (!pat) {
+            return;
+          }
+          await config.update(
+            "authMethod",
+            "pat",
+            vscode.ConfigurationTarget.Global
+          );
+          await context.secrets.store("confluenceCopilot.pat", pat);
+        } else {
+          const email = await vscode.window.showInputBox({
+            prompt: "Atlassian account email",
+            placeHolder: "user@example.com",
+            ignoreFocusOut: true,
+          });
+          if (!email) {
+            return;
+          }
+          const apiToken = await vscode.window.showInputBox({
+            prompt: "Atlassian API token",
+            password: true,
+            ignoreFocusOut: true,
+          });
+          if (!apiToken) {
+            return;
+          }
+          await config.update(
+            "authMethod",
+            "basic",
+            vscode.ConfigurationTarget.Global
+          );
+          await config.update(
+            "email",
+            email,
+            vscode.ConfigurationTarget.Global
+          );
+          await context.secrets.store("confluenceCopilot.apiToken", apiToken);
+        }
 
         vscode.window.showInformationMessage(
           "Confluence Copilot configured successfully!"
